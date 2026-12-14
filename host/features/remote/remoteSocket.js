@@ -151,12 +151,15 @@ export async function setupRemoteHandlers(socket, apiKey) {
   // one, handshake the socket.io original. Stored per client; consumed by TURN
   // credential checks downstream.
   const clientApiKey = socket.data?.auth?.apiKey ?? socket.handshake?.auth?.apiKey;
-  // Multi-monitor is Win + Mac. Win maps input in physical px, Mac in points
-  // (robotjs-mac takes points, matching node-screenshots origin/dims). Linux X11
-  // virtual-desktop coords differ, so it keeps the legacy single-display path.
-  const useMultiMonitor = process.platform === "win32" || process.platform === "darwin";
+  // Multi-monitor is Win + Mac + GNOME Wayland. Win maps input in physical px,
+  // Mac in points, GNOME Wayland via per-stream Mutter ScreenCast coordinates.
+  // Linux X11 keeps the legacy single-display path.
+  const useMultiMonitor = process.platform === "win32" || process.platform === "darwin" || useGnomeWayland;
   const monitorManager = useMultiMonitor ? new MonitorManager() : null;
   const activeEntry = monitorManager?.getActive();
+  if (useGnomeWayland && activeEntry?.mon?.connector) {
+    await gnomeWayland.selectMonitor(activeEntry.mon.connector);
+  }
   const tileManager = new TileManager(robot, activeEntry ? { monitor: activeEntry.mon } : {});
   resourceManager.addClient(socket.id, {
     tileManager, protocol, monitorManager,
@@ -277,6 +280,7 @@ export async function setupRemoteHandlers(socket, apiKey) {
       if (rtc && onState) rtc.off("stateChange", onState);
       if (clipboardTimer) { clearInterval(clipboardTimer); clipboardTimer = null; }
       if (desktopPoll) { clearInterval(desktopPoll); desktopPoll = null; }
+      robot?.release?.();
       resourceManager.removeClient(socket.id);
       disposeProtocol(protocol);
     };

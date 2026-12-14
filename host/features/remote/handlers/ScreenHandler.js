@@ -29,6 +29,7 @@ export function encodeTilesBatch(tiles, timestamp) {
 import { remoteLog } from "../utils/remoteLog.js";
 import { REMOTE_CONFIG } from "../REMOTE_CONFIG.js";
 import { pushUiLog } from "../../../api/ui.js";
+import { useGnomeWayland, gnomeWayland } from "../adapters/gnomeWayland.js";
 
 export class ScreenHandler {
   constructor(resourceManager, robot) {
@@ -40,12 +41,15 @@ export class ScreenHandler {
     socket.on("select_monitor", requireAuth(async (data) => {
       const clientData = this.resourceManager.getClient(socket.id);
       if (!clientData?.monitorManager) return;
-      const index = typeof data?.index === "number" ? data.index : null;
+      const index = Number.isInteger(data?.index) && data.index >= 0 && data.index < 32 ? data.index : null;
       if (index === null || !clientData.monitorManager.setActive(index)) return;
       const entry = clientData.monitorManager.getActive();
       if (!entry) return;
 
       try {
+        if (useGnomeWayland && entry.mon?.connector) {
+          await gnomeWayland.selectMonitor(entry.mon.connector);
+        }
         // Switch the TileManager to the new monitor: this recomputes the tile
         // grid and clears all cached state so the next frame is a full refresh.
         clientData.tileManager.setMonitor(entry.mon);
@@ -265,7 +269,12 @@ export class ScreenHandler {
           // Re-pin to the (possibly new) active monitor so the next frame is fresh.
           if (changed) {
             const entry = clientData.monitorManager.getActive();
-            if (entry) clientData.tileManager.setMonitor(entry.mon);
+            if (entry) {
+              if (useGnomeWayland && entry.mon?.connector) {
+                await gnomeWayland.selectMonitor(entry.mon.connector);
+              }
+              clientData.tileManager.setMonitor(entry.mon);
+            }
           }
           protocol.emit("monitors", {
             list: clientData.monitorManager.list(),

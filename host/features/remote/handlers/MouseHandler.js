@@ -28,7 +28,7 @@ export class MouseHandler {
     // On the primary, keep the legacy robot.getScreenSize() path — that's the
     // coordinate space robotjs moveMouse uses, so single-monitor + scaled
     // primary stays accurate (the multi-monitor path is off-by-DPI there).
-    if (active && !active.primary) {
+    if (active && !active.primary && !this.robot?.usesStreamLocalCoords) {
       return {
         x: Math.round((percentX / 100) * active.w + active.x),
         y: Math.round((percentY / 100) * active.h + active.y)

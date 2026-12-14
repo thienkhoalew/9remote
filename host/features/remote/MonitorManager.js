@@ -1,5 +1,22 @@
 // Multi-monitor registry. Stable identity via name+dims+pos (m.id() changes per run).
 import { Monitor } from "node-screenshots";
+import { useGnomeWayland, listGnomeMonitors } from "./adapters/gnomeWayland.js";
+
+function getDisplayMonitors() {
+  if (useGnomeWayland) {
+    return listGnomeMonitors().map((m) => ({
+      connector: m.connector,
+      name: () => m.name,
+      width: () => m.width,
+      height: () => m.height,
+      x: () => m.x,
+      y: () => m.y,
+      scaleFactor: () => m.scale,
+      isPrimary: () => m.primary,
+    }));
+  }
+  return Monitor.all();
+}
 
 export class MonitorManager {
   constructor() {
@@ -18,7 +35,7 @@ export class MonitorManager {
   refresh() {
     let all = [];
     try {
-      all = Monitor.all();
+      all = getDisplayMonitors();
     } catch (err) {
       return false;
     }
